@@ -86,11 +86,16 @@ function startTimer() {
   startedAt = Date.now();
   penalty   = null;
   setPenalty(null);
-  runInterval = setInterval(() => setDisplay(Date.now() - startedAt), 10);
+
+  function tick() {
+    setDisplay(Date.now() - startedAt);
+    runInterval = requestAnimationFrame(tick);
+  }
+  runInterval = requestAnimationFrame(tick);
 }
 
 function stopTimer() {
-  clearInterval(runInterval);
+  cancelAnimationFrame(runInterval);
   runInterval = null;
 }
 
@@ -401,4 +406,4 @@ setState(STATES.IDLE);
 setDisplay(0, '0.00');
 renderStats(getStats());
 renderHistory();
-newScramble();  
+newScramble();
