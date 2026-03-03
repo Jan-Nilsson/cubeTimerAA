@@ -217,7 +217,7 @@ function reset() {
 function recordSolve(ms, pen) {
   const stats = addSolve(ms, pen);
   renderStats(stats);
-  renderHistory();
+  prependHistoryItem(getSolves().at(-1));
   newScramble();
 }
 
@@ -230,37 +230,76 @@ function renderStats(stats) {
   document.getElementById('ao5-block').classList.toggle('has-data', stats.count >= 5);
 }
 
-function renderHistory() {
+function solveLabel(solve) {
+  if (solve.penalty === 'DNF') return 'DNF';
+  if (solve.penalty === '+2')  return formatMs(solve.ms + 2000) + '+';
+  return formatMs(solve.ms);
+}
+
+function buildHistoryItem(solve, number, realIndex) {
+  const li = document.createElement('li');
+  li.className = 'history-item';
+
+  const num = document.createElement('span');
+  num.className   = 'h-num';
+  num.textContent = number;
+
+  const time = document.createElement('span');
+  time.className   = 'h-time';
+  time.textContent = solveLabel(solve);
+
+  const del = document.createElement('button');
+  del.className = 'h-del';
+  del.textContent = '×';
+  del.setAttribute('aria-label', `Delete solve ${number}`);
+  del.addEventListener('click', event => {
+    event.stopPropagation();
+    renderStats(deleteSolve(realIndex));
+    removeHistoryItem(li);
+  });
+
+  li.append(num, time, del);
+  return li;
+}
+
+function removeHistoryItem(li) {
+  li.remove();
+  renumberHistory();
+  renderStats(getStats());
+}
+
+function renumberHistory() {
+  const items = historyList.querySelectorAll('.history-item');
+  const total = items.length;
+  items.forEach((item, index) => {
+    item.querySelector('.h-num').textContent = total - index;
+    item.querySelector('.h-del').setAttribute('aria-label', `Delete solve ${total - index}`);
+  });
+}
+
+function prependHistoryItem(solve) {
   const solves = getSolves();
+  const number = solves.length;
+  const realIndex = solves.length - 1;
+  const li = buildHistoryItem(solve, number, realIndex);
+  historyList.prepend(li);
+}
+
+function renderHistory() {
   historyList.innerHTML = '';
-  [...solves].reverse().forEach((solve, reversedIndex) => {
-    const realIndex = solves.length - 1 - reversedIndex;
-    const li = document.createElement('li');
-    li.className = 'history-item';
-
-    const num = document.createElement('span');
-    num.className   = 'h-num';
-    num.textContent = solves.length - reversedIndex;
-
-    const time = document.createElement('span');
-    time.className = 'h-time';
-    time.textContent = solve.penalty === 'DNF' ? 'DNF'
-                     : solve.penalty === '+2'  ? formatMs(solve.ms + 2000) + '+'
-                     : formatMs(solve.ms);
-
-    const del = document.createElement('button');
-    del.className   = 'h-del';
-    del.textContent = '×';
-    del.setAttribute('aria-label', `Delete solve ${solves.length - reversedIndex}`);
-    del.addEventListener('click', event => {
-      event.stopPropagation();
-      renderStats(deleteSolve(realIndex));
-      renderHistory();
-    });
-
-    li.append(num, time, del);
+  const solves = getSolves();
+  solves.forEach((solve, index) => {
+    const number = solves.length - index;
+    const li = buildHistoryItem(solve, number, index);
     historyList.appendChild(li);
   });
+}
+
+function updateTopHistoryItem() {
+  const solves = getSolves();
+  if (!solves.length) return;
+  const topItem = historyList.querySelector('.history-item');
+  if (topItem) topItem.querySelector('.h-time').textContent = solveLabel(solves.at(-1));
 }
 
 btnPlus2.addEventListener('click', event => {
@@ -274,7 +313,7 @@ btnPlus2.addEventListener('click', event => {
   const displayMs = newPenalty === '+2' ? lastSolve.ms + 2000 : lastSolve.ms;
   setDisplay(displayMs);
   renderStats(updateLastPenalty(newPenalty));
-  renderHistory();
+  updateTopHistoryItem();
 });
 
 btnDnf.addEventListener('click', event => {
@@ -289,7 +328,7 @@ btnDnf.addEventListener('click', event => {
     if (solves.length) setDisplay(solves[solves.length - 1].ms);
   }
   renderStats(updateLastPenalty(newPenalty));
-  renderHistory();
+  updateTopHistoryItem();
 });
 
 document.addEventListener('keydown', event => {
